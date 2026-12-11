@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "source": "agent2mind",
+  "updated": "2026-12-06T15:27:40.000Z",
+  "reviewed": "2026-12-06",
+  "policy": {
+    "maxConcurrent": 2,
+    "onlyCoordinatorDispatches": true,
+    "exclude": [
+      "claude"
+    ],
+    "laneRule": "a lane exists only after ~3 logged dispatches",
+    "note": "Model + flags are set here and applied with Apply. env.sh wins over agent-dispatch defaults.",
+    "delegation": {
+      "delegationFirst": true,
+      "directOrchestratorExecution": "exception-only",
+      "maxDelegatedRecoveryAttempts": 2,
+      "maxDirectExecutionMinutes": 30,
+      "maxDirectExecutionCostUsd": 5,
+      "requireReviewForOrchestratorChanges": true,
+      "integrationConcurrency": 1,
+      "integrationOwner": "worker"
+    },
+    "recovery": {
+      "maxAttempts": 2,
+      "unknown": "reassign"
+    },
+    "maxConcurrentCeiling": null
+  },
+  "runtime": {
+    "defaultLane": "core implementation"
+  },
+  "lanes": [
+    {
+      "agent": "copilot",
+      "enabled": true,
+      "lane": "core implementation",
+      "model": "mai-code-2",
+      "effort": null,
+      "fallbackModels": [],
+      "flags": "",
+      "ready": true,
+      "dispatchable": true,
+      "usedHere": false,
+      "caveats": [],
+      "capabilities": [
+        "core"
+      ],
+      "note": "2026-12-12: lane set for the fleet-geo-mcp consumer-contract work; verify before first dispatch.",
+      "verifiedAt": "2026-12-11T17:59:24.889Z"
+    },
+    {
+      "agent": "qwen",
+      "enabled": true,
+      "lane": "core implementation",
+      "model": "Qwen4-Max",
+      "effort": null,
+      "provider": "opencode-go",
+      "providerFallback": [],
+      "providerModels": {
+        "opencode-go": "qwen3.8-flash"
+      },
+      "fallbackModels": [],
+      "flags": "--model Qwen4-Max",
+      "ready": true,
+      "verified": "2026-12-06",
+      "dispatchable": true,
+      "usedHere": false,
+      "caveats": [],
+      "capabilities": [
+        "core"
+      ]
+    },
+    {
+      "agent": "goose",
+      "enabled": true,
+      "lane": "core implementation",
+      "model": "gpt-5.6-terra",
+      "effort": null,
+      "fallbackModels": [],
+      "flags": "",
+      "ready": true,
+      "dispatchable": true,
+      "usedHere": false,
+      "caveats": [],
+      "capabilities": [
+        "core"
+      ],
+      "note": "2026-12-12: lane set for the fleet-geo-mcp consumer-contract work; verify before first dispatch.",
+      "verifiedAt": "2026-12-11T17:59:21.561Z"
+    },
+    {
+      "agent": "muse",
+      "lane": "research",
+      "model": "muse-spark-1.3",
+      "flags": "--disable-approval --trust-workspace --disable-sandbox --model muse-spark-1.3",
+      "capabilities": [
+        "research",
+        "docs"
+      ],
+      "ready": true,
+      "dispatchable": true,
+      "usedHere": false
+    },
+    {
+      "agent": "codebuddy",
+      "lane": "review & second opinion",
+      "model": "kimi-k3.1-pro",
+      "flags": "--dangerously-skip-permissions --model kimi-k3.1-pro",
+      "capabilities": [
+        "review"
+      ],
+      "ready": true,
+      "dispatchable": true,
+      "usedHere": false
+    },
+    {
+      "agent": "cline",
+      "enabled": true,
+      "lane": "core implementation",
+      "model": "glm-5.3-flash",
+      "effort": null,
+      "fallbackModels": [],
+      "flags": "",
+      "ready": true,
+      "dispatchable": true,
+      "usedHere": false,
+      "caveats": [],
+      "capabilities": [
+        "core"
+      ],
+      "note": "2026-12-12: lane set for the fleet-geo-mcp consumer-contract work; verify before first dispatch.",
+      "verifiedAt": "2026-12-11T17:59:27.709Z"
+    }
+  ]
+}
