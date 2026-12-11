@@ -6,6 +6,7 @@
 import readline from 'node:readline';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+import { loadLanes } from './src/lanes.mjs';
 import { fileURLToPath } from 'node:url';
 
 import { resolveHost } from './src/doh.mjs';
@@ -24,7 +25,11 @@ const SERVER = { name: 'fleet-geo', version: '1.2.0' };
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 /** The fleet definition is data, not prose: adding a lane is a one-line edit. */
-const loadFleet = () => JSON.parse(readFileSync(path.join(ROOT, 'fleet.json'), 'utf8'));
+const loadFleet = () => {
+  const baseFleetObject = JSON.parse(readFileSync(path.join(ROOT, 'fleet.json'), 'utf8'));
+  const lanes = loadLanes({ root: ROOT });
+  return { ...baseFleetObject, lanes: lanes.lanes, lanesSource: lanes.source };
+};
 
 /* ------------------------------------------------------------------ helpers -- */
 
@@ -933,6 +938,7 @@ async function toolFleetMap(args) {
 
   return {
     generatedAt: new Date().toISOString(),
+    lanesSource: fleet.lanesSource,
     runtime: nativeStatus(),
     layers: {
       edge: edgeLayer,
