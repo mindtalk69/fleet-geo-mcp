@@ -1,0 +1,7 @@
+{
+  "lanes": [
+    { "agent": "codex", "model": "gpt-6.1", "lane": "core implementation", "enabled": true },
+    { "agent": "copilot", "model": "mai-code-2", "lane": "core implementation", "enabled": true },
+    { "agent": "qwen", "model": "Qwen4-Max", "lane": "core implementation", "enabled": false }
+  ]
+}
