@@ -311,6 +311,7 @@ const TOOLS = [
         lanes: { type: 'array', items: { type: 'string' }, description: 'Optional filter: lane ids (e.g. ["W1","W7","C"]). Defaults to all lanes in fleet.json.' },
         probe_edge: { type: 'boolean', description: 'Probe entitled endpoints via inspect_edge for live EDGE PoP pins + SYN->SYN-ACK RTT vs TTFB (default true).' },
         use_observations: { type: 'boolean', description: 'Use latest saved observations/ per lane for real CLI hosts (default true).' },
+        stale_after_hours: { type: 'number', description: 'Age threshold after which evidence is stale (default 168 hours).' },
       },
       additionalProperties: false,
     },
@@ -816,6 +817,8 @@ function loadLatestObservations(dir) {
 }
 
 async function toolFleetMap(args) {
+  const generatedAt = new Date().toISOString();
+  const staleAfterHours = args.stale_after_hours ?? 168;
   const fleet = loadFleet();
   const catalog = loadCatalog();
   const only = args.lanes?.length ? new Set(args.lanes.map((s) => String(s).toLowerCase())) : null;
@@ -864,6 +867,9 @@ async function toolFleetMap(args) {
       }
     }
 
+    const observedAt = edgeProbe?.edgePin ? generatedAt : (obs?.startedAt ?? null);
+    const stale = observedAt === null || Date.parse(observedAt) < Date.now() - staleAfterHours * 60 * 60_000;
+
     const edgePin = edgeProbe?.edgePin
       ? {
           lane: l.lane,
@@ -882,9 +888,11 @@ async function toolFleetMap(args) {
           plane: 'EDGE',
           precision: edgeProbe.edgePin.precision,
           source: edgeProbe.edgePin.source,
+          observedAt,
+          stale,
         }
       : card.mapPins?.edge
-        ? { lane: l.lane, cli: l.cli, model: l.model, host: primaryHost, ...card.mapPins.edge }
+        ? { lane: l.lane, cli: l.cli, model: l.model, host: primaryHost, ...card.mapPins.edge, observedAt, stale }
         : null;
 
     const originPin = card.mapPins?.origin
@@ -895,6 +903,8 @@ async function toolFleetMap(args) {
           publisher: card.subject?.publisher ?? provider?.publisher ?? null,
           host: primaryHost,
           ...card.mapPins.origin,
+          observedAt,
+          stale,
         }
       : null;
 
@@ -914,6 +924,8 @@ async function toolFleetMap(args) {
         backendDeltaMs: edgeProbe?.timing?.backendDeltaMs ?? null,
         impliedBackendMaxDistanceKm: edgeProbe?.timing?.impliedBackendMaxDistanceKm ?? null,
         nextProbe: card.nextProbes?.[0] ?? 'Record a cited provider residency fact with record_fact or resolve the serving entity.',
+        observedAt,
+        stale,
       });
     }
 
@@ -929,6 +941,8 @@ async function toolFleetMap(args) {
         observedAt: obs?.startedAt ?? null,
       },
       confidence: card.confidence ?? 'OPEN',
+      observedAt,
+      stale,
       precision: card.location?.precision ?? 'unknown',
       edgePin,
       originPin,
@@ -939,7 +953,7 @@ async function toolFleetMap(args) {
 
   return {
     schemaVersion: FLEET_MAP_SCHEMA_VERSION,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     lanesSource: fleet.lanesSource,
     runtime: nativeStatus(),
     layers: {
@@ -953,6 +967,7 @@ async function toolFleetMap(args) {
       edgePins: edgeLayer.length,
       originPins: originLayer.length,
       unresolvedOrigin: unresolvedLayer.length,
+      staleLanes: laneCards.filter((lane) => lane.stale === true).length,
     },
     note: 'Two strictly separated map layers: EDGE pins show measured TLS termination PoPs near this host; ORIGIN pins show anchored/corroborated inference residency only (never guessed for OPEN lanes).',
   };

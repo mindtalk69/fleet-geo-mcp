@@ -6,6 +6,16 @@ export const FLEET_MAP_SCHEMA_VERSION = 1;
 const isValidCoordinate = (value, min, max) =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
+const validateFreshness = (item, label, errors) => {
+  if ('observedAt' in item && item.observedAt !== null &&
+    (typeof item.observedAt !== 'string' || Number.isNaN(Date.parse(item.observedAt)))) {
+    errors.push(`${label}.observedAt must be null or a parseable date string`);
+  }
+  if ('stale' in item && typeof item.stale !== 'boolean') {
+    errors.push(`${label}.stale must be a boolean`);
+  }
+};
+
 export function validateFleetMap(payload) {
   const errors = [];
 
@@ -37,6 +47,7 @@ export function validateFleetMap(payload) {
     if (!Array.isArray(layers?.unresolved)) errors.push('layers.unresolved must be an array');
 
     edge.forEach((pin, index) => {
+      validateFreshness(pin ?? {}, `layers.edge[${index}]`, errors);
       if (pin?.plane !== 'EDGE') errors.push(`layers.edge[${index}].plane must be EDGE`);
       if (typeof pin?.lane !== 'string') errors.push(`layers.edge[${index}].lane must be a string`);
       if (!isValidCoordinate(pin?.lat, -90, 90)) errors.push(`layers.edge[${index}].lat must be a finite coordinate in [-90,90]`);
@@ -45,6 +56,7 @@ export function validateFleetMap(payload) {
 
     const originConfidences = new Set(['ANCHORED', 'CORROBORATED', 'INDICATED']);
     origin.forEach((pin, index) => {
+      validateFreshness(pin ?? {}, `layers.origin[${index}]`, errors);
       if (pin?.plane !== 'ORIGIN') errors.push(`layers.origin[${index}].plane must be ORIGIN`);
       if (typeof pin?.lane !== 'string') errors.push(`layers.origin[${index}].lane must be a string`);
       if (!isValidCoordinate(pin?.lat, -90, 90)) errors.push(`layers.origin[${index}].lat must be a finite coordinate in [-90,90]`);
@@ -55,11 +67,14 @@ export function validateFleetMap(payload) {
     });
 
     unresolved.forEach((item, index) => {
+      validateFreshness(item ?? {}, `layers.unresolved[${index}]`, errors);
       if (typeof item?.lane !== 'string') errors.push(`layers.unresolved[${index}].lane must be a string`);
       if (typeof item?.confidence !== 'string') errors.push(`layers.unresolved[${index}].confidence must be a string`);
     });
 
     if (!Array.isArray(payload.lanes)) errors.push('lanes must be an array');
+    const lanes = Array.isArray(payload.lanes) ? payload.lanes : [];
+    lanes.forEach((lane, index) => validateFreshness(lane ?? {}, `lanes[${index}]`, errors));
     const summary = payload.summary;
     if (!summary || typeof summary !== 'object' || Array.isArray(summary)) {
       errors.push('summary must be an object');
@@ -69,6 +84,9 @@ export function validateFleetMap(payload) {
       if (summary.originPins !== origin.length) errors.push('summary.originPins must equal layers.origin.length');
       if (summary.unresolvedOrigin !== unresolved.length) {
         errors.push('summary.unresolvedOrigin must equal layers.unresolved.length');
+      }
+      if ('staleLanes' in summary && summary.staleLanes !== lanes.filter((lane) => lane?.stale === true).length) {
+        errors.push('summary.staleLanes must equal lanes with stale === true');
       }
     }
   } catch (error) {

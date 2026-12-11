@@ -29,7 +29,21 @@ into place.
 
 `layers.edge.length`, `layers.origin.length`, and `layers.unresolved.length` must match
 `summary.edgePins`, `summary.originPins`, and `summary.unresolvedOrigin`, respectively.
-`summary.totalLanes` must match `lanes.length`.
+`summary.totalLanes` must match `lanes.length`. When present, `summary.staleLanes` must equal the
+number of lane cards whose `stale` value is `true`.
+
+## Evidence freshness
+
+`fleet_map` accepts an optional `stale_after_hours` number. It defaults to `168` hours (seven days).
+Each lane card and every EDGE pin, ORIGIN pin, and unresolved item for that lane carries the same:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `observedAt` | parseable date string or `null` | When the evidence was observed. A live edge probe uses the snapshot's `generatedAt`; otherwise this is the saved observation's `startedAt`, or `null` when no observation exists. |
+| `stale` | boolean | `true` when `observedAt` is missing or older than `stale_after_hours`; otherwise `false`. |
+
+`summary.staleLanes` counts stale lane cards. Consumers should **dim stale pins rather than hide
+them**, preserving the evidence while making its age visible.
 
 ## Layer items
 
@@ -56,6 +70,8 @@ Produced fields are:
 | `plane` | `"EDGE"` | Plane discriminator. |
 | `precision` | string | Precision of the supplied coordinates. |
 | `source` | string or `null` | Evidence source for the pin. |
+| `observedAt` | parseable date string or `null` | Observation timestamp for this lane's evidence. |
+| `stale` | boolean | Whether the lane evidence is older than the requested freshness threshold. |
 
 Fields that exist only on live-probe pins (`vendor`, `iata`, and timing fields) may be absent when
 the pin came from classification of network evidence.
@@ -83,6 +99,8 @@ An ORIGIN pin is created only when classification has non-OPEN origin evidence. 
 | `basis` | string or `null` | Evidence basis selected by `src/classify.mjs`. |
 | `quote` | string | Provider excerpt; present only for a documented origin fact. |
 | `verifiedAt` | string | Verification date; present with `quote`. |
+| `observedAt` | parseable date string or `null` | Observation timestamp for this lane's evidence. |
+| `stale` | boolean | Whether the lane evidence is older than the requested freshness threshold. |
 
 ### Unresolved item
 
@@ -90,6 +108,7 @@ There is one unresolved item per lane with no ORIGIN pin. Fields are `lane`, `cl
 `publisher`, `observedHost`, `catalogHost`, `edgeOperator`, `confidence`, `backendDeltaMs`,
 `impliedBackendMaxDistanceKm`, and `nextProbe`. `lane` and `confidence` are strings; other values may
 be `null` when the corresponding evidence is unavailable. `nextProbe` is a suggested evidence step.
+Each item also carries `observedAt` (a parseable date string or `null`) and `stale` (a boolean).
 
 ### Lane card
 
@@ -100,6 +119,8 @@ Each `lanes` item contains:
 | `lane`, `cli`, `model`, `publisher` | Lane identity and publisher. |
 | `control` | Object with `observedHost`, `catalogHost`, `verdict`, and `observedAt`. |
 | `confidence` | Overall origin confidence. |
+| `observedAt` | Parseable date string or `null` for the lane's evidence timestamp. |
+| `stale` | Boolean freshness state for the lane's evidence. |
 | `precision` | Overall origin precision. |
 | `edgePin` | The same EDGE pin for this lane, or `null`. |
 | `originPin` | The same ORIGIN pin for this lane, or `null`. |
