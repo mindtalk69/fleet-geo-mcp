@@ -1,8 +1,8 @@
 # Fleet map feed contract
 
 Schema version 1 is the file and structured-payload contract for the `fleet_map` tool. It is a
-snapshot of the current fleet, with EDGE and ORIGIN evidence kept in separate layers. Consumers must
-not infer an inference origin from an EDGE pin.
+snapshot of the current fleet, with EDGE, ORIGIN, and user-set LOCAL positions kept in separate
+layers. Consumers must not infer an inference origin from an EDGE pin.
 
 ## Producing a feed file
 
@@ -21,21 +21,25 @@ into place.
 | `schemaVersion` | integer | Contract version. Version 1 requires the value `1`. |
 | `generatedAt` | string | Parseable timestamp for snapshot creation. |
 | `lanesSource` | string | Source description for the lane configuration. |
+| `localSource` | string | Source description or `"none"` for the optional local-location configuration. |
 | `runtime` | object | Runtime/native connection-inspection status from `nativeStatus()`. |
-| `layers` | object | Map-ready `edge`, `origin`, and `unresolved` arrays. |
+| `layers` | object | Map-ready `edge`, `origin`, `local`, and `unresolved` arrays. |
 | `lanes` | array | One lane card per selected fleet lane. |
 | `summary` | object | Counts for lanes and each layer. |
 | `note` | string | Human-readable reminder that EDGE and ORIGIN are separate. |
 
-`layers.edge.length`, `layers.origin.length`, and `layers.unresolved.length` must match
-`summary.edgePins`, `summary.originPins`, and `summary.unresolvedOrigin`, respectively.
+`layers.edge.length`, `layers.origin.length`, `layers.local.length`, and
+`layers.unresolved.length` must match `summary.edgePins`, `summary.originPins`,
+`summary.localPins`, and `summary.unresolvedOrigin`, respectively. Older version 1 feeds may omit
+`layers.local` and `summary.localPins`.
 `summary.totalLanes` must match `lanes.length`. When present, `summary.staleLanes` must equal the
 number of lane cards whose `stale` value is `true`.
 
 ## Evidence freshness
 
 `fleet_map` accepts an optional `stale_after_hours` number. It defaults to `168` hours (seven days).
-Each lane card and every EDGE pin, ORIGIN pin, and unresolved item for that lane carries the same:
+Each lane card and every EDGE pin, ORIGIN pin, LOCAL pin, and unresolved item for that lane carries
+the same:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -44,6 +48,9 @@ Each lane card and every EDGE pin, ORIGIN pin, and unresolved item for that lane
 
 `summary.staleLanes` counts stale lane cards. Consumers should **dim stale pins rather than hide
 them**, preserving the evidence while making its age visible.
+
+LOCAL pins are resolved during the current `fleet_map` call, so their `observedAt` is `generatedAt`
+and their `stale` value is `false`.
 
 ## Layer items
 
@@ -102,9 +109,59 @@ An ORIGIN pin is created only when classification has non-OPEN origin evidence. 
 | `observedAt` | parseable date string or `null` | Observation timestamp for this lane's evidence. |
 | `stale` | boolean | Whether the lane evidence is older than the requested freshness threshold. |
 
+### LOCAL pin
+
+LOCAL is a fourth plane for models served from this machine or LAN. A position in this layer is
+set by the user and is never inferred from DNS, geo-IP, the endpoint address, or any network
+lookup. Produced fields are:
+
+| Field | Type / values | Meaning |
+|---|---|---|
+| `lane` | string | Fleet lane identifier. |
+| `cli` | string | CLI name. |
+| `model` | string | Model configured for the lane. |
+| `host` | string | Local endpoint host. |
+| `plane` | `"LOCAL"` | Plane discriminator. |
+| `lat` | number | User-set latitude in `[-90, 90]`. |
+| `lon` | number | User-set longitude in `[-180, 180]`. |
+| `place` | configured value | User-set place label. |
+| `precision` | `"user-set"` | Coordinates came from user configuration, not observation. |
+| `basis` | `"user-configured"` | Evidence basis for the position. |
+| `observedAt` | parseable date string | The current feed's `generatedAt`. |
+| `stale` | `false` | The configured position was resolved in this call. |
+
+Consumers must **not draw a LOCAL pin as evidence of any provider location**. It only represents
+where the user says the local or LAN-served model is located.
+
+The optional configuration is read from `FLEET_GEO_LOCAL_FILE`, or from `local.json` at the
+repository root when that environment variable is not set:
+
+```json
+{
+  "_comment": "Positions are user-set and never inferred.",
+  "default": {
+    "lat": 13.7563,
+    "lon": 100.5018,
+    "place": "Bangkok"
+  },
+  "lanes": {
+    "local-lane": {
+      "lat": 47.6062,
+      "lon": -122.3321,
+      "place": "Seattle"
+    }
+  }
+}
+```
+
+A valid lane entry overrides `default`; a lane without its own valid entry uses `default`.
+Coordinates outside their ranges or non-finite coordinates are ignored. Missing files, invalid
+JSON, and invalid top-level shapes are reported through `localSource` without failing the feed.
+
 ### Unresolved item
 
-There is one unresolved item per lane with no ORIGIN pin. Fields are `lane`, `cli`, `model`,
+There is one unresolved item per non-local lane with no ORIGIN pin, and per local lane with no
+configured location. Fields are `lane`, `cli`, `model`,
 `publisher`, `observedHost`, `catalogHost`, `edgeOperator`, `confidence`, `backendDeltaMs`,
 `impliedBackendMaxDistanceKm`, and `nextProbe`. `lane` and `confidence` are strings; other values may
 be `null` when the corresponding evidence is unavailable. `nextProbe` is a suggested evidence step.
@@ -124,17 +181,20 @@ Each `lanes` item contains:
 | `precision` | Overall origin precision. |
 | `edgePin` | The same EDGE pin for this lane, or `null`. |
 | `originPin` | The same ORIGIN pin for this lane, or `null`. |
+| `plane` | `"LOCAL"` for a local lane; absent on other lane cards. |
 | `timing` | Live edge timing object, or `null`. |
 | `originHints` | Live probe origin hints, or `null`. |
 
 ## Planes and confidence
 
-The four planes are `CONTROL`, `EDGE`, `ORIGIN`, and `LEGAL`. They have different meanings and must
-never be merged:
+The fleet map's four location planes are `CONTROL`, `EDGE`, `ORIGIN`, and `LOCAL`. They have
+different meanings and must never be merged. `LEGAL` remains a separate documentary concern:
 
 - `CONTROL` is the base URL or endpoint the CLI actually calls.
 - `EDGE` is where TLS terminates, usually near the caller.
 - `ORIGIN` is where model weights execute and the prompt is processed.
+- `LOCAL` is the position the user explicitly configures for a machine or LAN host; it is never a
+  remotely observed or inferred provider location.
 - `LEGAL` is the contracting or data-residency entity and its documentary commitments.
 
 The confidence ladder, highest first, is `ANCHORED > CORROBORATED > INDICATED > OPEN`.
