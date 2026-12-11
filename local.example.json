@@ -1,0 +1,15 @@
+{
+  "_comment": "LOCAL positions are user-set and never inferred from the host or network.",
+  "default": {
+    "lat": 13.7563,
+    "lon": 100.5018,
+    "place": "Bangkok"
+  },
+  "lanes": {
+    "local-lane": {
+      "lat": 47.6062,
+      "lon": -122.3321,
+      "place": "Seattle"
+    }
+  }
+}

@@ -40,10 +40,12 @@ export function validateFleetMap(payload) {
     }
     const edge = Array.isArray(layers?.edge) ? layers.edge : [];
     const origin = Array.isArray(layers?.origin) ? layers.origin : [];
+    const local = Array.isArray(layers?.local) ? layers.local : [];
     const unresolved = Array.isArray(layers?.unresolved) ? layers.unresolved : [];
 
     if (!Array.isArray(layers?.edge)) errors.push('layers.edge must be an array');
     if (!Array.isArray(layers?.origin)) errors.push('layers.origin must be an array');
+    if ('local' in (layers ?? {}) && !Array.isArray(layers.local)) errors.push('layers.local must be an array');
     if (!Array.isArray(layers?.unresolved)) errors.push('layers.unresolved must be an array');
 
     edge.forEach((pin, index) => {
@@ -66,6 +68,14 @@ export function validateFleetMap(payload) {
       }
     });
 
+    local.forEach((pin, index) => {
+      validateFreshness(pin ?? {}, `layers.local[${index}]`, errors);
+      if (pin?.plane !== 'LOCAL') errors.push(`layers.local[${index}].plane must be LOCAL`);
+      if (typeof pin?.lane !== 'string') errors.push(`layers.local[${index}].lane must be a string`);
+      if (!isValidCoordinate(pin?.lat, -90, 90)) errors.push(`layers.local[${index}].lat must be a finite coordinate in [-90,90]`);
+      if (!isValidCoordinate(pin?.lon, -180, 180)) errors.push(`layers.local[${index}].lon must be a finite coordinate in [-180,180]`);
+    });
+
     unresolved.forEach((item, index) => {
       validateFreshness(item ?? {}, `layers.unresolved[${index}]`, errors);
       if (typeof item?.lane !== 'string') errors.push(`layers.unresolved[${index}].lane must be a string`);
@@ -82,6 +92,9 @@ export function validateFleetMap(payload) {
       if (summary.totalLanes !== payload.lanes?.length) errors.push('summary.totalLanes must equal lanes.length');
       if (summary.edgePins !== edge.length) errors.push('summary.edgePins must equal layers.edge.length');
       if (summary.originPins !== origin.length) errors.push('summary.originPins must equal layers.origin.length');
+      if ('localPins' in summary && summary.localPins !== local.length) {
+        errors.push('summary.localPins must equal layers.local.length');
+      }
       if (summary.unresolvedOrigin !== unresolved.length) {
         errors.push('summary.unresolvedOrigin must equal layers.unresolved.length');
       }

@@ -19,6 +19,7 @@ import { ConnectionMib } from './src/tcpip.mjs';
 import { nativeStatus } from './src/native.mjs';
 import { descendants, laneCommand, observeLane, processTable, socketSnapshot } from './src/observe.mjs';
 import { FLEET_MAP_SCHEMA_VERSION, writeFeedFile } from './src/feed.mjs';
+import { isLocalHost, loadLocalLocations } from './src/local.mjs';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -95,6 +96,7 @@ Planes - never merged
   CONTROL  the base URL the CLI actually calls (may be a router, not the model author)
   EDGE     where TLS terminates. Nearest to the caller. Not the model.
   ORIGIN   where weights execute and the prompt is processed. This is the answer.
+  LOCAL    a user-configured position for a model running on this machine or LAN. Never inferred.
   LEGAL    contracting entity, subprocessor list, residency commitment. What a DPO accepts.
 
 Confidence
@@ -302,9 +304,9 @@ const TOOLS = [
   },
   {
     name: 'fleet_map',
-    title: 'Build two-layer fleet map feed (EDGE + ORIGIN)',
+    title: 'Build fleet map feed (EDGE + ORIGIN + LOCAL)',
     description:
-      'Produce one map-ready JSON feed for visualizers such as agent2mind: combines latest saved observations (CONTROL), entitled inspect_edge PoP headers + RFC 9293 timing (EDGE layer pins with exact IATA lat/lon), and locate_model anchors (ORIGIN layer pins, strictly null when OPEN). Never merges EDGE and ORIGIN.',
+      'Produce one map-ready JSON feed for visualizers such as agent2mind: combines latest saved observations (CONTROL), entitled inspect_edge PoP headers + RFC 9293 timing (EDGE layer pins with exact IATA lat/lon), locate_model anchors (ORIGIN layer pins, strictly null when OPEN), and user-configured LOCAL positions. Never merges planes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -821,12 +823,14 @@ async function toolFleetMap(args) {
   const staleAfterHours = args.stale_after_hours ?? 168;
   const fleet = loadFleet();
   const catalog = loadCatalog();
+  const localLocations = loadLocalLocations({ root: ROOT });
   const only = args.lanes?.length ? new Set(args.lanes.map((s) => String(s).toLowerCase())) : null;
   const lanes = fleet.lanes.filter((l) => !only || only.has(l.lane.toLowerCase()) || only.has(l.cli.toLowerCase()));
   const latestObs = args.use_observations !== false ? loadLatestObservations(path.join(ROOT, 'observations')) : new Map();
 
   const edgeLayer = [];
   const originLayer = [];
+  const localLayer = [];
   const unresolvedLayer = [];
   const laneCards = [];
   const edgeCache = new Map();
@@ -851,15 +855,18 @@ async function toolFleetMap(args) {
     const observedHost = obs?.hosts?.[0]?.host ?? null;
     const catalogHost = provider?.apiHosts?.[0] ?? null;
     const primaryHost = observedHost ?? catalogHost ?? null;
+    const local = isLocalHost(primaryHost);
 
-    const card = primaryHost
+    const card = local
+      ? { error: 'LOCAL_HOST', confidence: 'OPEN' }
+      : primaryHost
       ? await locateCore({ lane: l.lane, model: l.model, baseUrl: `https://${primaryHost}`, deep: false }).catch((e) => ({ error: e.message }))
       : { error: 'NO_ENDPOINT', confidence: 'OPEN' };
 
     // Probe the observed host if entitled; otherwise check the provider's entitled API host (labeled clearly).
-    let edgeProbe = await probeIfEntitled(primaryHost);
+    let edgeProbe = local ? null : await probeIfEntitled(primaryHost);
     let edgeProbeHost = primaryHost;
-    if ((!edgeProbe || !edgeProbe.entitled) && catalogHost && catalogHost !== primaryHost) {
+    if (!local && (!edgeProbe || !edgeProbe.entitled) && catalogHost && catalogHost !== primaryHost) {
       const catProbe = await probeIfEntitled(catalogHost);
       if (catProbe?.entitled) {
         edgeProbe = catProbe;
@@ -867,8 +874,10 @@ async function toolFleetMap(args) {
       }
     }
 
-    const observedAt = edgeProbe?.edgePin ? generatedAt : (obs?.startedAt ?? null);
-    const stale = observedAt === null || Date.parse(observedAt) < Date.now() - staleAfterHours * 60 * 60_000;
+    const observedAt = local || edgeProbe?.edgePin ? generatedAt : (obs?.startedAt ?? null);
+    const stale = local
+      ? false
+      : observedAt === null || Date.parse(observedAt) < Date.now() - staleAfterHours * 60 * 60_000;
 
     const edgePin = edgeProbe?.edgePin
       ? {
@@ -908,8 +917,26 @@ async function toolFleetMap(args) {
         }
       : null;
 
-    if (edgePin) edgeLayer.push(edgePin);
-    if (originPin) {
+    const localLocation = local ? (localLocations.locations[l.lane] ?? localLocations.fallback) : null;
+    const localPin = localLocation
+      ? {
+          lane: l.lane,
+          cli: l.cli,
+          model: l.model,
+          host: primaryHost,
+          plane: 'LOCAL',
+          ...localLocation,
+          precision: 'user-set',
+          basis: 'user-configured',
+          observedAt,
+          stale: false,
+        }
+      : null;
+
+    if (!local && edgePin) edgeLayer.push(edgePin);
+    if (local && localPin) {
+      localLayer.push(localPin);
+    } else if (!local && originPin) {
       originLayer.push(originPin);
     } else {
       unresolvedLayer.push({
@@ -919,11 +946,13 @@ async function toolFleetMap(args) {
         publisher: card.subject?.publisher ?? provider?.publisher ?? null,
         observedHost,
         catalogHost,
-        edgeOperator: card.planes?.edge?.operator ?? edgeProbe?.edge?.vendor ?? null,
-        confidence: card.confidence ?? 'OPEN',
-        backendDeltaMs: edgeProbe?.timing?.backendDeltaMs ?? null,
-        impliedBackendMaxDistanceKm: edgeProbe?.timing?.impliedBackendMaxDistanceKm ?? null,
-        nextProbe: card.nextProbes?.[0] ?? 'Record a cited provider residency fact with record_fact or resolve the serving entity.',
+        edgeOperator: local ? null : card.planes?.edge?.operator ?? edgeProbe?.edge?.vendor ?? null,
+        confidence: local ? 'OPEN' : card.confidence ?? 'OPEN',
+        backendDeltaMs: local ? null : edgeProbe?.timing?.backendDeltaMs ?? null,
+        impliedBackendMaxDistanceKm: local ? null : edgeProbe?.timing?.impliedBackendMaxDistanceKm ?? null,
+        nextProbe: local
+          ? 'Set a location for this local lane in local.json (never inferred).'
+          : card.nextProbes?.[0] ?? 'Record a cited provider residency fact with record_fact or resolve the serving entity.',
         observedAt,
         stale,
       });
@@ -943,11 +972,12 @@ async function toolFleetMap(args) {
       confidence: card.confidence ?? 'OPEN',
       observedAt,
       stale,
-      precision: card.location?.precision ?? 'unknown',
+      precision: localPin ? 'user-set' : card.location?.precision ?? 'unknown',
       edgePin,
       originPin,
       timing: edgeProbe?.timing ?? null,
       originHints: edgeProbe?.originHints ?? null,
+      ...(local ? { plane: 'LOCAL' } : {}),
     });
   }
 
@@ -955,10 +985,12 @@ async function toolFleetMap(args) {
     schemaVersion: FLEET_MAP_SCHEMA_VERSION,
     generatedAt,
     lanesSource: fleet.lanesSource,
+    localSource: localLocations.source,
     runtime: nativeStatus(),
     layers: {
       edge: edgeLayer,
       origin: originLayer,
+      local: localLayer,
       unresolved: unresolvedLayer,
     },
     lanes: laneCards,
@@ -966,10 +998,11 @@ async function toolFleetMap(args) {
       totalLanes: laneCards.length,
       edgePins: edgeLayer.length,
       originPins: originLayer.length,
+      localPins: localLayer.length,
       unresolvedOrigin: unresolvedLayer.length,
       staleLanes: laneCards.filter((lane) => lane.stale === true).length,
     },
-    note: 'Two strictly separated map layers: EDGE pins show measured TLS termination PoPs near this host; ORIGIN pins show anchored/corroborated inference residency only (never guessed for OPEN lanes).',
+    note: 'Strictly separated map layers: EDGE pins show measured TLS termination PoPs near this host; ORIGIN pins show anchored/corroborated inference residency only; LOCAL pins contain user-set positions and never establish provider location.',
   };
 }
 

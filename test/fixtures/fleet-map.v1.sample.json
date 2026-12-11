@@ -52,6 +52,22 @@
         "stale": true
       }
     ],
+    "local": [
+      {
+        "lane": "L1",
+        "cli": "ollama",
+        "model": "local-model",
+        "host": "localhost:11434",
+        "plane": "LOCAL",
+        "lat": 13.7563,
+        "lon": 100.5018,
+        "place": "Bangkok",
+        "precision": "user-set",
+        "basis": "user-configured",
+        "observedAt": "2026-12-12T00:00:00.000Z",
+        "stale": false
+      }
+    ],
     "unresolved": [
       {
         "lane": "W7",
@@ -150,14 +166,37 @@
       "originHints": null,
       "observedAt": "2026-12-11T23:00:00.000Z",
       "stale": false
+    },
+    {
+      "lane": "L1",
+      "cli": "ollama",
+      "model": "local-model",
+      "publisher": null,
+      "control": {
+        "observedHost": "localhost:11434",
+        "catalogHost": null,
+        "verdict": "CONSISTENT",
+        "observedAt": "2026-12-12T00:00:00.000Z"
+      },
+      "confidence": "OPEN",
+      "precision": "user-set",
+      "edgePin": null,
+      "originPin": null,
+      "plane": "LOCAL",
+      "timing": null,
+      "originHints": null,
+      "observedAt": "2026-12-12T00:00:00.000Z",
+      "stale": false
     }
   ],
   "summary": {
-    "totalLanes": 3,
+    "totalLanes": 4,
     "edgePins": 1,
     "originPins": 1,
+    "localPins": 1,
     "unresolvedOrigin": 1,
     "staleLanes": 1
   },
-  "note": "Two strictly separated map layers: EDGE and ORIGIN pins are never merged."
+  "localSource": "local.json",
+  "note": "Strictly separated map layers: EDGE, ORIGIN, and user-set LOCAL pins are never merged."
 }
