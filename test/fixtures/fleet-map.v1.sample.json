@@ -24,7 +24,9 @@
         "backendDeltaMs": 17.7,
         "plane": "EDGE",
         "precision": "iata",
-        "source": "edge header x-served-by"
+        "source": "edge header x-served-by",
+        "observedAt": "2026-12-11T23:00:00.000Z",
+        "stale": false
       }
     ],
     "origin": [
@@ -45,7 +47,9 @@
         "source": "provider documentation",
         "basis": "provider-documented",
         "quote": "Inference runs in Northern Virginia.",
-        "verifiedAt": "2026-12-01"
+        "verifiedAt": "2026-12-01",
+        "observedAt": "2026-12-01T00:00:00.000Z",
+        "stale": true
       }
     ],
     "unresolved": [
@@ -60,7 +64,9 @@
         "confidence": "OPEN",
         "backendDeltaMs": null,
         "impliedBackendMaxDistanceKm": null,
-        "nextProbe": "Record a cited provider residency fact."
+        "nextProbe": "Record a cited provider residency fact.",
+        "observedAt": "2026-12-11T23:00:00.000Z",
+        "stale": false
       }
     ]
   },
@@ -84,11 +90,15 @@
         "lon": -122.3321,
         "plane": "EDGE",
         "precision": "iata",
-        "source": "edge header x-served-by"
+        "source": "edge header x-served-by",
+        "observedAt": "2026-12-11T23:00:00.000Z",
+        "stale": false
       },
       "originPin": null,
       "timing": null,
-      "originHints": null
+      "originHints": null,
+      "observedAt": "2026-12-11T23:00:00.000Z",
+      "stale": false
     },
     {
       "lane": "C",
@@ -112,10 +122,14 @@
         "confidence": "ANCHORED",
         "precision": "region",
         "source": "provider documentation",
-        "basis": "provider-documented"
+        "basis": "provider-documented",
+        "observedAt": "2026-12-01T00:00:00.000Z",
+        "stale": true
       },
       "timing": null,
-      "originHints": null
+      "originHints": null,
+      "observedAt": "2026-12-01T00:00:00.000Z",
+      "stale": true
     },
     {
       "lane": "W7",
@@ -133,14 +147,17 @@
       "edgePin": null,
       "originPin": null,
       "timing": null,
-      "originHints": null
+      "originHints": null,
+      "observedAt": "2026-12-11T23:00:00.000Z",
+      "stale": false
     }
   ],
   "summary": {
     "totalLanes": 3,
     "edgePins": 1,
     "originPins": 1,
-    "unresolvedOrigin": 1
+    "unresolvedOrigin": 1,
+    "staleLanes": 1
   },
   "note": "Two strictly separated map layers: EDGE and ORIGIN pins are never merged."
 }

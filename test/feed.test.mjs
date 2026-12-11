@@ -31,6 +31,9 @@ rejected('missing origin layer is rejected', (payload) => { delete payload.layer
 rejected('out-of-range edge latitude is rejected', (payload) => { payload.layers.edge[0].lat = 999; });
 rejected('OPEN origin confidence is rejected', (payload) => { payload.layers.origin[0].confidence = 'OPEN'; });
 rejected('incorrect edge summary is rejected', (payload) => { payload.summary.edgePins += 1; });
+rejected('non-boolean stale is rejected', (payload) => { payload.lanes[0].stale = 'yes'; });
+rejected('invalid observedAt is rejected', (payload) => { payload.layers.edge[0].observedAt = 'not a date'; });
+rejected('incorrect stale lane summary is rejected', (payload) => { payload.summary.staleLanes += 1; });
 
 t('null is rejected without throwing', () => {
   const result = validateFleetMap(null);
