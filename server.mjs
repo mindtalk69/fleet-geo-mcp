@@ -18,6 +18,7 @@ import { extractRdapScopes, lookupGeofeed } from './src/geofeed.mjs';
 import { ConnectionMib } from './src/tcpip.mjs';
 import { nativeStatus } from './src/native.mjs';
 import { descendants, laneCommand, observeLane, processTable, socketSnapshot } from './src/observe.mjs';
+import { FLEET_MAP_SCHEMA_VERSION, writeFeedFile } from './src/feed.mjs';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -937,6 +938,7 @@ async function toolFleetMap(args) {
   }
 
   return {
+    schemaVersion: FLEET_MAP_SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
     lanesSource: fleet.lanesSource,
     runtime: nativeStatus(),
@@ -1109,6 +1111,17 @@ const flag = (name, fallback = null) => {
 
 if (argv.includes('--selftest')) {
   await import('./test/selftest.mjs');
+} else if (argv.includes('--feed-out')) {
+  const file = flag('feed-out');
+  const args = JSON.parse(flag('args', '{}'));
+  const { isError, payload } = await callTool('fleet_map', args);
+  if (isError) {
+    process.stderr.write(`${JSON.stringify(payload)}\n`);
+    process.exit(1);
+  }
+  writeFeedFile(file, payload);
+  process.stdout.write(`wrote ${file} (${payload.lanes.length} lanes)\n`);
+  process.exit(0);
 } else if (argv.includes('--tool')) {
   const name = flag('tool');
   const args = JSON.parse(flag('args', '{}'));
