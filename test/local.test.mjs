@@ -62,7 +62,22 @@ t('loadLocalLocations returns none for a missing file', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'fleet-geo-local-'));
   try {
     const result = loadLocalLocations({ root: dir, env: {} });
-    assert.deepEqual(result, { source: 'none', locations: {}, fallback: null });
+    assert.equal(result.source, 'none');
+    assert.deepEqual(result.locations, Object.create(null));
+    assert.equal(result.fallback, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+t('loadLocalLocations missing file has no inherited lane locations', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'fleet-geo-local-'));
+  try {
+    const result = loadLocalLocations({ root: dir, env: {} });
+    for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      assert.equal(Object.hasOwn(result.locations, id), false);
+      assert.equal(result.locations[id], undefined);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -75,8 +90,38 @@ t('loadLocalLocations ignores invalid JSON', () => {
     writeFileSync(file, '{ invalid JSON');
     const result = loadLocalLocations({ root: dir, env: { FLEET_GEO_LOCAL_FILE: file } });
     assert.match(result.source, /^none \(invalid JSON:/);
-    assert.deepEqual(result.locations, {});
+    assert.deepEqual(result.locations, Object.create(null));
     assert.equal(result.fallback, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+t('loadLocalLocations supports prototype-named lane overrides', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'fleet-geo-local-'));
+  const file = path.join(dir, 'local.json');
+  try {
+    writeFileSync(file, '{"lanes":{"constructor":{"lat":47.6,"lon":-122.3,"place":"Seattle"},"__proto__":{"lat":13.75,"lon":100.5,"place":"Bangkok"}}}');
+    const result = loadLocalLocations({ root: dir, env: {} });
+    assert.equal(Object.hasOwn(result.locations, 'constructor'), true);
+    assert.deepEqual(result.locations.constructor, { lat: 47.6, lon: -122.3, place: 'Seattle' });
+    assert.equal(Object.hasOwn(result.locations, '__proto__'), true);
+    assert.deepEqual(result.locations.__proto__, { lat: 13.75, lon: 100.5, place: 'Bangkok' });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+t('loadLocalLocations default-only file has no inherited constructor location', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'fleet-geo-local-'));
+  const file = path.join(dir, 'local.json');
+  try {
+    writeFileSync(file, JSON.stringify({
+      default: { lat: 13.75, lon: 100.5, place: 'Bangkok' },
+    }));
+    const result = loadLocalLocations({ root: dir, env: {} });
+    assert.equal(result.locations.constructor, undefined);
+    assert.deepEqual(result.fallback, { lat: 13.75, lon: 100.5, place: 'Bangkok' });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

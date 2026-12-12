@@ -26,6 +26,17 @@ t('sample fleet map validates', () => {
   assert.deepEqual(validateFleetMap(sample), { ok: true, errors: [] });
 });
 
+t('sample lane-card pins equal their matching layer pins', () => {
+  for (const lane of sample.lanes) {
+    if (lane.edgePin !== null) {
+      assert.deepStrictEqual(lane.edgePin, sample.layers.edge.find((pin) => pin.lane === lane.lane));
+    }
+    if (lane.originPin !== null) {
+      assert.deepStrictEqual(lane.originPin, sample.layers.origin.find((pin) => pin.lane === lane.lane));
+    }
+  }
+});
+
 rejected('schema version 2 is rejected', (payload) => { payload.schemaVersion = 2; });
 rejected('missing origin layer is rejected', (payload) => { delete payload.layers.origin; });
 rejected('out-of-range edge latitude is rejected', (payload) => { payload.layers.edge[0].lat = 999; });

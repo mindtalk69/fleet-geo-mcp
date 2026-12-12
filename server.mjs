@@ -917,7 +917,9 @@ async function toolFleetMap(args) {
         }
       : null;
 
-    const localLocation = local ? (localLocations.locations[l.lane] ?? localLocations.fallback) : null;
+    const localLocation = local
+      ? (Object.hasOwn(localLocations.locations, l.lane) ? localLocations.locations[l.lane] : localLocations.fallback)
+      : null;
     const localPin = localLocation
       ? {
           lane: l.lane,
