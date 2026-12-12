@@ -50,11 +50,11 @@ export function loadLocalLocations({ root, env = process.env }) {
     raw = readFileSync(file, 'utf8');
   } catch (error) {
     if (!configured && error?.code === 'ENOENT') {
-      return { source: 'none', locations: {}, fallback: null };
+      return { source: 'none', locations: Object.create(null), fallback: null };
     }
     return {
       source: `none (${error?.code === 'ENOENT' ? 'file not found' : 'read failed'}: ${file})`,
-      locations: {},
+      locations: Object.create(null),
       fallback: null,
     };
   }
@@ -63,15 +63,15 @@ export function loadLocalLocations({ root, env = process.env }) {
   try {
     data = JSON.parse(raw);
   } catch {
-    return { source: `none (invalid JSON: ${file})`, locations: {}, fallback: null };
+    return { source: `none (invalid JSON: ${file})`, locations: Object.create(null), fallback: null };
   }
 
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
     (data.lanes !== undefined && (!data.lanes || typeof data.lanes !== 'object' || Array.isArray(data.lanes)))) {
-    return { source: `none (invalid shape: ${file})`, locations: {}, fallback: null };
+    return { source: `none (invalid shape: ${file})`, locations: Object.create(null), fallback: null };
   }
 
-  const locations = {};
+  const locations = Object.create(null);
   for (const [lane, entry] of Object.entries(data.lanes ?? {})) {
     const location = normalizeLocation(entry);
     if (location) locations[lane] = location;
