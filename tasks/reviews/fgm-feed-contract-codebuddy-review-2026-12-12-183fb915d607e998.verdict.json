@@ -1,0 +1,39 @@
+{
+  "verdict": "reject",
+  "reviewer": "codebuddy/kimi-k3.1-pro",
+  "task": "fgm-feed-contract",
+  "base": "c85ccd61ca4358eaa2fc15b335636ef3d19d6fe1",
+  "head": "6996961b4dee7bba0136e6b96c541d2cecffb43a",
+  "findings": [
+    {
+      "id": "B1",
+      "severity": "blocking",
+      "file": "package-lock.json",
+      "line": 1,
+      "summary": "Remove the committed lockfile, which violates the explicit task constraint and Files allowlist.",
+      "details": "The reviewed diff adds package-lock.json even though the brief explicitly says not to commit package-lock.json and not to change any file outside the Files allowlist.\nRemove this file from the implementation commit; the change adds no dependencies and does not need a lockfile."
+    },
+    {
+      "id": "S1",
+      "severity": "should-fix",
+      "file": "test/fixtures/fleet-map.v1.sample.json",
+      "line": 81,
+      "summary": "Make the sample lane-card pins identical to their corresponding layer pins.",
+      "details": "docs/FLEET_MAP.md:104-105 describes lane-card edgePin and originPin as the same pins held in the layers, and server.mjs:933-934 assigns those same values.\nThe fixture instead gives the lane cards abbreviated pin objects, omitting fields such as cli, model, host, place, country, and the live timing or provenance fields. Copy the complete layer pin objects into the lane cards (or explicitly document a different nested-pin contract) so the consumer fixture faithfully represents produced v1 output."
+    }
+  ],
+  "checks": [
+    "git diff --check c85ccd61ca4358eaa2fc15b335636ef3d19d6fe1 6996961b4dee7bba0136e6b96c541d2cecffb43a -> passed",
+    "npm test in an archive of the exact reviewed head -> exit 0; selftest 51 passed, tcpip 8, geofeed 8, observe 14, native 1 passed and 1 skipped, lanes 5, feed 9",
+    "Offline --feed-out success probe with no matching lanes -> exit 0; schemaVersion was the first key, the bare payload validated, and the file had a trailing newline",
+    "Offline --feed-out tool-error and malformed-JSON probes -> both exited 1, emitted stderr, and created no feed file",
+    "Direct writer replacement and cyclic-serialization failure probes -> passed; the prior file was preserved and no temp file remained",
+    "parseVerdict on this verdict file -> passed"
+  ],
+  "unverified": [
+    "The Rust N-API addon path was not exercised; the native suite used the JS fallback and skipped the addon test.",
+    "Crash consistency, concurrent writers, and non-Linux rename behavior were not exercised.",
+    "The CLI success check used an empty lane selection to stay offline; a populated live feed was not validated end to end."
+  ],
+  "notes": "Reviewed exactly the requested base-to-head diff plus the surrounding fleet_map producer and classifier context. The requested validator, CLI mode, atomic same-directory rename pattern, documentation sections, and offline feed tests are present and their exercised behavior passes. Rejection is required by the forbidden committed package-lock.json; the fixture pin mismatch is a non-blocking consumer-fidelity issue."
+}

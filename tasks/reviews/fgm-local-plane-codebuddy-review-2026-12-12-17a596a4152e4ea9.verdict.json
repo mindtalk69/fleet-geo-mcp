@@ -1,0 +1,40 @@
+{
+  "verdict": "reject",
+  "reviewer": "codebuddy/kimi-k3.1-pro",
+  "task": "fgm-local-plane",
+  "base": "c8d2cfcecdeb11cfc7710e5c2dfcbec72e422357",
+  "head": "4d88dd35c61fe24d09bf9a0fd639d1a1921c5171",
+  "findings": [
+    {
+      "id": "B1",
+      "severity": "blocking",
+      "file": "package-lock.json",
+      "line": 1,
+      "summary": "Remove the committed package-lock.json prohibited by the task.",
+      "details": "The reviewed head adds package-lock.json even though the brief explicitly says not to commit it and excludes it from the Files allowlist. This is both an out-of-scope file and a direct violation of an acceptance constraint."
+    },
+    {
+      "id": "B2",
+      "severity": "blocking",
+      "file": "server.mjs",
+      "line": 920,
+      "summary": "Prototype-inherited lane names create LOCAL pins without configured coordinates.",
+      "details": "loadLocalLocations returns a normal object (src/local.mjs:74), and this lookup does not require an own property. With no local.json and a valid loopback lane whose id is `constructor`, the inherited Object constructor is treated as a location. The feed then contains a LOCAL pin with no lat, lon, or place, has no unresolved item for that lane, and fails validateFleetMap. Use a null-prototype map and/or an own-property lookup, and add a regression test for prototype property names."
+    }
+  ],
+  "checks": [
+    "npm test from a git archive of 4d88dd35c61fe24d09bf9a0fd639d1a1921c5171 -> passed: selftest 51, tcpip 8, geofeed 8, observe 14, native 1 with 1 skipped, lanes 5, feed 15, local 20",
+    "git diff --check c8d2cfcecdeb11cfc7710e5c2dfcbec72e422357 4d88dd35c61fe24d09bf9a0fd639d1a1921c5171 -> passed",
+    "Offline fleet_map integration with a configured loopback lane -> passed: one LOCAL pin, no EDGE/ORIGIN/unresolved items, localPins=1, and lane plane=LOCAL",
+    "Offline fleet_map integration with an unconfigured ordinary loopback lane -> passed: unresolved item with the required nextProbe and no LOCAL/EDGE/ORIGIN pin",
+    "Offline fleet_map integration with unconfigured lane id `constructor` -> reproduced B2: malformed LOCAL pin and validator errors for missing lat/lon",
+    "Legacy sample without layers.local and summary.localPins -> validateFleetMap passed",
+    "Extended isLocalHost boundary checks -> 9 passed, including ports, bracketed/unbracketed ::1, and 172.16/12 boundaries",
+    "Protected-path diff check -> fleet.json, observations/, and src/lanes.mjs unchanged; no tool renames or schemaVersion change found"
+  ],
+  "unverified": [
+    "External visualizer rendering and downstream consumer handling of the new LOCAL layer",
+    "The native Rust addon path was not built or exercised; its suite used the JavaScript fallback with one skip"
+  ],
+  "notes": "Reviewed exactly the requested base/head diff and surrounding feed, lane-loading, and CLI context. Ordinary configured and unconfigured local-lane behavior passed synthetic offline integration checks. The verdict is reject because of the prohibited lockfile and the reproducible inherited-property bug that emits an invalid feed. No implementation files were edited."
+}
